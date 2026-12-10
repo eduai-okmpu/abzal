@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Жинағыш линза — виртуалды зертхана</title>
+<meta name="claude:search" content="Виртуалды оптикалық скамья: жинағыш линзаның фокустық қашықтығын анықтауға арналған интерактивті зертханалық жұмыс. Оқушы нәрсе мен экранды жылжытып, экранда анық кескін алады, d және f қашықтықтарын өлшеп кестеге жазады, F және D мәндері мен 1/d–1/f графигі автоматты есептеледі. E-Fizika сияқты физикалық симуляция.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: тыныш, нақты зертхана — оқушы құрылғымен жұмыс істейді
+   IDEA: оптикалық скамья — металл рельс, сызғыш, линза, экран
+   PICTURE: үлкен интерактивті скамья + қараңғы бөлмедегі экран көрінісі
+   COLOUR and TYPE: алюминий сұр, қара рельс, қызғылт-сары жарық; Golos Text + JetBrains Mono
+   LAYOUT: жоғарыда скамья, астында экран мен басқару, кейін өлшеу кестесі мен график */
+:root{color-scheme:light dark;--bg:light-dark(#ecebe7,#121416);--pan:light-dark(#fff,#1b1e21);--ink:light-dark(#151617,#ecebe7);--mute:light-dark(#5b6066,#9aa0a6);--line:light-dark(#d5d3cd,#2f3337);--acc:light-dark(#d9411a,#ff6a3d);--glass:light-dark(#4a9fd0,#7cc4ea);--rail:light-dark(#2b2e33,#3d4248)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Golos Text",Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,48px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:340px}.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.08;margin:0 0 6px;text-wrap:balance}h2{font-size:24px;line-height:1.2;margin:0 0 14px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+button,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--pan);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding-bottom:10px}.sub{color:var(--mute);margin:0;max-width:70ch}
+.bench{background:var(--pan);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+#bench{touch-action:none;cursor:grab}.fig.b{min-height:320px}
+.hint{padding:10px 16px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+</style>
+<header class="band top"><div class="wrap">
+<h1>Жинағыш линзаның фокустық қашықтығын анықтау</h1>
+<p class="sub">Виртуалды оптикалық скамья. Нәрсе мен экранды жылжытып, экранда анық кескін алыңыз, d мен f қашықтықтарын өлшеп, кестеге жазыңыз.</p>
+</div></header>
+
+<section class="band" style="padding-top:8px"><div class="wrap">
+<div class="bench">
+<div class="fig b"><canvas id="bench" tabindex="0" aria-label="Оптикалық скамья: нәрсені және экранды тышқанмен сүйреңіз"></canvas></div>
+<div class="hint">«F» әрпін (нәрсе) немесе экранды тышқанмен не саусақпен сүйреңіз. Дәл жылжыту үшін төмендегі батырмаларды қолданыңыз.</div>
+</div>
+</div></section>
+
+<style>
+.lab{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px}
+.view{background:#0d0f11;border-radius:16px;padding:12px;color:#c9ccd0}.view .fig{min-height:0;aspect-ratio:1}
+.view p{margin:8px 2px 0;font-size:13px;color:#9aa0a6}
+.ctl{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:16px}
+.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.read div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.read small{display:block;color:var(--mute);font-size:13px}
+.read b{font-size:clamp(22px,3vw,30px);font-weight:500;white-space:nowrap}
+.meter{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:8px}.meter i{display:block;height:100%;background:var(--acc);width:0;transition:width .15s}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.row>span{width:5.5em;color:var(--mute);font-size:14px}
+.row button{padding:0 10px;min-width:52px}.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+label.ck{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}label.ck input{width:20px;height:20px;accent-color:var(--acc)}
+#msg{font-size:14px;color:var(--mute);min-height:1.5em;margin:0}
+@media(max-width:760px){.lab{grid-template-columns:minmax(0,1fr)}.view{max-width:420px;width:100%;margin:0 auto}}
+@media(max-width:420px){.read{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap lab">
+<div class="view">
+<div class="fig"><canvas id="view" aria-label="Экрандағы кескін"></canvas></div>
+<p>Экран — қараңғы бөлмедегі көрініс</p>
+</div>
+<div class="ctl">
+<div class="row">
+<span>Линза</span>
+<select id="lens" aria-label="Линзаны таңдау"></select>
+<label class="ck"><input type="checkbox" id="rays"> Сәулелер жолы</label>
+</div>
+<div class="read">
+<div><small>d — нәрседен линзаға</small><b class="mono" id="rd">–</b></div>
+<div><small>f — линзадан экранға</small><b class="mono" id="rf">–</b></div>
+<div><small>Кескін анықтығы</small><b class="mono" id="rs">–</b><div class="meter"><i id="rm"></i></div></div>
+</div>
+<div class="row"><span>Нәрсе</span>
+<button data-m="obj" data-v="-1">−1 см</button><button data-m="obj" data-v="-0.1">−0,1</button><button data-m="obj" data-v="0.1">+0,1</button><button data-m="obj" data-v="1">+1 см</button></div>
+<div class="row"><span>Экран</span>
+<button data-m="scr" data-v="-1">−1 см</button><button data-m="scr" data-v="-0.1">−0,1</button><button data-m="scr" data-v="0.1">+0,1</button><button data-m="scr" data-v="1">+1 см</button></div>
+<div class="row"><button class="go" id="rec">Өлшеуді кестеге жазу</button></div>
+<p id="msg" role="status"></p>
+</div>
+</div></section>
+
+<style>
+.res{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:18px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:500;color:var(--mute);font-size:13px}th:first-child,td:first-child{text-align:left}
+tfoot td{font-weight:700;border-bottom:0}td button{min-height:36px;padding:0 10px;font-size:14px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.sum{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+#chk{font-size:15px;margin:12px 0 0}#chk b{color:var(--acc)}
+.fig.c{min-height:280px}
+@media(max-width:860px){.res{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap res">
+<div class="card">
+<h2>Өлшеу нәтижелері</h2>
+<div class="scroll"><table>
+<thead><tr><th>№</th><th>d, м</th><th>f, м</th><th>F, м</th><th>D, дптр</th><th></th></tr></thead>
+<tbody id="tb"></tbody><tfoot id="tf"></tfoot>
+</table></div>
+<p class="note" id="sample"></p>
+<div class="sum"><button id="check">Тексеру</button><button id="clr">Кестені тазарту</button></div>
+<p id="chk" role="status"></p>
+</div>
+<div class="card">
+<h2>1/f пен 1/d байланысы</h2>
+<div class="fig c"><svg id="chart" role="img" aria-label="1/d және 1/f графигі"></svg></div>
+<p class="note">Нүктелер бір түзудің бойында жатады: 1/d + 1/f = 1/F. Түзудің осьтерді қиятын нүктесі — линзаның оптикалық күші D.</p>
+</div>
+</div></section>
+
+<style>
+.th{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.th .card{text-align:center}.th small{display:block;color:var(--mute);font-size:14px;margin-bottom:6px}
+math{font-size:1.35em}
+ol{margin:0;padding-left:1.3em;max-width:75ch}ol li{margin:4px 0}
+@media(max-width:860px){.th{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Формулалар</h2>
+<div class="th">
+<div class="card"><small>Жұқа линза формуласы</small><math display="block"><mfrac><mn>1</mn><mi>F</mi></mfrac><mo>=</mo><mfrac><mn>1</mn><mi>d</mi></mfrac><mo>+</mo><mfrac><mn>1</mn><mi>f</mi></mfrac></math></div>
+<div class="card"><small>Фокустық қашықтық</small><math display="block"><mi>F</mi><mo>=</mo><mfrac><mrow><mi>d</mi><mo>·</mo><mi>f</mi></mrow><mrow><mi>d</mi><mo>+</mo><mi>f</mi></mrow></mfrac></math></div>
+<div class="card"><small>Оптикалық күш</small><math display="block"><mi>D</mi><mo>=</mo><mfrac><mn>1</mn><mi>F</mi></mfrac></math></div>
+<div class="card"><small>Сызықтық үлкейту</small><math display="block"><mi>Γ</mi><mo>=</mo><mfrac><mi>f</mi><mi>d</mi></mfrac></math></div>
+</div>
+<h2 style="margin-top:28px">Жұмыс барысы</h2>
+<ol>
+<li>Линзаны таңдаңыз (фокустық қашықтығы белгісіз).</li>
+<li>Нәрсені («F» әрпі) линзадан белгілі бір d қашықтыққа қойыңыз (d &gt; F болуы керек).</li>
+<li>Экранды жылжытып, анықтық 95–100 % болатын, шын, төңкерілген кескін алыңыз.</li>
+<li>«Өлшеуді кестеге жазу» батырмасын басыңыз. F және D мәндері автоматты есептеледі.</li>
+<li>Нәрсенің 3–5 түрлі орны үшін өлшеуді қайталаңыз, орташа F мәнін табыңыз.</li>
+<li>«Тексеру» батырмасымен нәтижені линзаның нақты фокустық қашықтығымен салыстырыңыз.</li>
+</ol>
+</div></section>
+
+<script>
+{
+const L=50,LEN=120,H0=3,A=4;
+const lenses=[{n:'№1 линза',F:10},{n:'№2 линза',F:12.5},{n:'№3 линза',F:15},{n:'№4 линза (кездейсоқ)',F:Math.round((7+Math.random()*11)*10)/10}];
+const sample=[[40,13.3],[20,20],[15,30]];
+let st={lens:0,obj:25,scr:75,rays:false,rows:{0:sample.map(r=>({d:r[0],f:r[1],s:1}))}};
+try{const s=JSON.parse(localStorage.getItem('lens-lab-v1')||'null');if(s&&s.rows){st.lens=s.lens|0;st.rows=s.rows;st.obj=s.obj||25;st.scr=s.scr||75;if(s.F4)lenses[3].F=s.F4}}catch(e){}
+const save=()=>{try{localStorage.setItem('lens-lab-v1',JSON.stringify({...st,F4:lenses[3].F}))}catch(e){}};
+const $=id=>document.getElementById(id);
+const fm=(v,n)=>v.toFixed(n).replace('.',',');
+const r1=v=>Math.round(v*10)/10;
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const css=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color||'#888'};
+const dpr=()=>Math.min(2,window.devicePixelRatio||1);
+function fit(c){const r=c.getBoundingClientRect(),k=dpr();c.width=Math.round(r.width*k);c.height=Math.round(r.height*k);const x=c.getContext('2d');x.setTransform(k,0,0,k,0,0);return [x,r.width,r.height]}
+const F=()=>lenses[st.lens].F;
+function optics(){const d=L-st.obj,s=st.scr-L,f0=F();if(d<=f0+0.01)return {d,s,real:false};const f=d*f0/(d-f0),c=A*Math.abs(s-f)/f;return {d,s,real:true,f,c,m:f/d,sharp:Math.max(0,1-c/0.5)}}
+
+const bc=$('bench');let geo=null;
+function drawBench(){
+ const [x,W,H]=fit(bc),p=22,k=(W-2*p)/LEN,X=c=>p+c*k,y0=Math.round(H*0.44),hs=Math.min(15,H*0.05),Y=h=>y0-h*hs;
+ geo={X,k,p};const ink=css('--ink'),mute=css('--mute'),acc=css('--acc'),gl=css('--glass'),rail=css('--rail'),o=optics(),f0=F();
+ x.clearRect(0,0,W,H);
+ x.strokeStyle=mute;x.globalAlpha=.5;x.setLineDash([6,5]);x.beginPath();x.moveTo(X(0),y0);x.lineTo(X(LEN),y0);x.stroke();x.setLineDash([]);x.globalAlpha=1;
+ const ry=H-62;x.fillStyle=rail;x.fillRect(X(0)-6,ry,X(LEN)-X(0)+12,22);
+ x.strokeStyle='#e9e7e1';x.fillStyle=ink;x.lineWidth=1;x.font='500 11px "JetBrains Mono",monospace';x.textAlign='center';
+ for(let c=0;c<=LEN;c++){if(k<4&&c%5)continue;const t=c%10?(c%5?4:7):11;x.beginPath();x.moveTo(X(c)+.5,ry);x.lineTo(X(c)+.5,ry+t);x.stroke();if(!(c%10)&&(k>5||!(c%20)))x.fillText(c,X(c),ry+38)}
+ x.fillStyle=mute;x.textAlign='right';x.fillText('см',X(LEN),ry+52);
+ const stand=(c,top)=>{x.strokeStyle=mute;x.lineWidth=3;x.beginPath();x.moveTo(X(c),top);x.lineTo(X(c),ry);x.stroke();x.fillStyle=mute;x.fillRect(X(c)-9,ry-5,18,5)};
+ stand(L,y0+78);stand(st.obj,y0+4);stand(st.scr,y0+72);
+ const lh=78;x.fillStyle=gl;x.globalAlpha=.28;x.beginPath();x.moveTo(X(L),y0-lh);x.quadraticCurveTo(X(L)+16,y0,X(L),y0+lh);x.quadraticCurveTo(X(L)-16,y0,X(L),y0-lh);x.fill();x.globalAlpha=1;x.strokeStyle=gl;x.lineWidth=1.5;x.stroke();
+ x.fillStyle='#f3f1ec';x.strokeStyle=mute;x.lineWidth=1;x.fillRect(X(st.scr)-3,y0-72,6,144);x.strokeRect(X(st.scr)-3,y0-72,6,144);
+ if(o.real&&o.sharp>.9){x.fillStyle=acc;x.globalAlpha=o.sharp*.8;x.fillRect(X(st.scr)-4,Y(-H0*o.m),3,H0*o.m*hs);x.globalAlpha=1}
+ const ox=X(st.obj);x.save();x.shadowColor=acc;x.shadowBlur=12;x.fillStyle=acc;const u=hs;
+ x.fillRect(ox-3,Y(H0),6,H0*u);x.fillRect(ox-3,Y(H0),16,u*.5);x.fillRect(ox-3,Y(1.8),12,u*.5);x.restore();
+ x.fillStyle=ink;x.textAlign='center';x.font='500 13px "Golos Text",sans-serif';
+ x.fillText('Нәрсе',ox,22);x.fillText('Линза',X(L),22);x.fillText('Экран',X(st.scr),22);
+ if(st.rays){
+  x.fillStyle=gl;[L-f0,L+f0].forEach(c=>{x.beginPath();x.arc(X(c),y0,4,0,7);x.fill()});x.font='italic 13px serif';x.fillText('F',X(L-f0),y0+18);x.fillText("F′",X(L+f0),y0+18);
+  const hits=[H0,0];if(Math.abs(o.d-f0)>.05)hits.push(-H0*f0/(o.d-f0));
+  x.strokeStyle=acc;x.lineWidth=1.4;x.globalAlpha=.85;
+  hits.forEach(y=>{const sl=(y-H0)/o.d-y/f0,ye=y+sl*(st.scr-L);x.beginPath();x.moveTo(ox,Y(H0));x.lineTo(X(L),Y(y));x.lineTo(X(st.scr),Y(ye));x.stroke()});
+  x.globalAlpha=1;
+  if(o.real&&L+o.f<=LEN){const ix=X(L+o.f);x.setLineDash([4,4]);x.strokeStyle=acc;x.beginPath();x.moveTo(ix,y0);x.lineTo(ix,Y(-H0*o.m));x.stroke();x.setLineDash([])}
+ }
+ const dy=y0+(st.rays?40:36);x.strokeStyle=mute;x.fillStyle=mute;x.lineWidth=1;x.font='500 12px "JetBrains Mono",monospace';
+ const dim=(a,b,t)=>{const w=X(b)-X(a);if(w<10)return;x.beginPath();x.moveTo(X(a),dy);x.lineTo(X(b),dy);x.stroke();[X(a),X(b)].forEach((q,i)=>{x.beginPath();x.moveTo(q,dy);x.lineTo(q+(i?-6:6),dy-3);x.lineTo(q+(i?-6:6),dy+3);x.fill()});if(w>70){x.fillStyle=css('--pan');const tw=x.measureText(t).width+8;x.fillRect((X(a)+X(b))/2-tw/2,dy-8,tw,16);x.fillStyle=mute;x.fillText(t,(X(a)+X(b))/2,dy+4)}};
+ dim(st.obj,L,'d');dim(L,st.scr,'f');
+}
+
+const vc=$('view');
+function drawView(){
+ const [x,W,H]=fit(vc),o=optics(),V=(W-24)/14,cx=W/2,cy=H/2;
+ x.fillStyle='#0d0f11';x.fillRect(0,0,W,H);x.fillStyle='#2a2c2f';x.beginPath();x.roundRect?x.roundRect(8,8,W-16,H-16,8):x.rect(8,8,W-16,H-16);x.fill();
+ x.strokeStyle='rgba(255,255,255,.12)';x.lineWidth=1;for(let i=-6;i<=6;i++){x.beginPath();x.moveTo(cx+i*V,H-14);x.lineTo(cx+i*V,H-(i%5?19:24));x.stroke()}
+ x.save();x.beginPath();x.rect(8,8,W-16,H-16);x.clip();
+ if(!o.real){const g=x.createRadialGradient(cx,cy,0,cx,cy,W*.6);g.addColorStop(0,'rgba(255,225,170,.22)');g.addColorStop(1,'rgba(255,225,170,0)');x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.restore();x.fillStyle='#e9e6df';x.textAlign='center';x.font='500 14px "Golos Text",sans-serif';x.fillText('Шын кескін жоқ',cx,cy-6);x.fillStyle='#9aa0a6';x.font='13px "Golos Text",sans-serif';x.fillText('d ≤ F: нәрсені линзадан алыстатыңыз',cx,cy+16);return}
+ const m=o.m,r=o.c*V/2,a=Math.max(.3,Math.min(1,1.1/m)),N=r<.6?1:Math.min(70,10+(r*2|0));
+ const halo=x.createRadialGradient(cx,cy,0,cx,cy,Math.max(30,r+40));halo.addColorStop(0,`rgba(255,225,170,${.10+.12*(1-o.sharp)})`);halo.addColorStop(1,'rgba(255,225,170,0)');x.fillStyle=halo;x.fillRect(0,0,W,H);
+ const parts=[[-1,0,.5,3],[-1,2.5,2,.5],[-1,1.3,1.5,.5]];x.globalCompositeOperation='lighter';const shape=(dx,dy)=>{x.beginPath();parts.forEach(([px,py,w,h])=>x.rect(cx-m*(px+w)*V+dx,cy+m*py*V+dy,m*w*V,m*h*V));x.fill()};
+ if('filter' in x){x.filter=r>.3?`blur(${(r/1.6).toFixed(2)}px)`:'none';x.fillStyle=`rgba(255,232,180,${a})`;shape(0,0);if(r>3){x.globalAlpha=.5;shape(0,0);x.globalAlpha=1}x.filter='none'}
+ else{x.fillStyle=`rgba(255,232,180,${a/N*(N>1?1.6:1)})`;for(let i=0;i<N;i++){const rr=N>1?r*Math.sqrt((i+.5)/N):0,an=i*2.39996;shape(rr*Math.cos(an),rr*Math.sin(an))}}
+ x.restore();
+}
+
+function readouts(){const o=optics();$('rd').textContent=fm(o.d,1)+' см';$('rf').textContent=fm(o.s,1)+' см';const s=o.real?o.sharp:0;$('rs').textContent=Math.round(s*100)+' %';$('rm').style.width=s*100+'%'}
+function update(){drawBench();drawView();readouts()}
+
+function rows(){return st.rows[st.lens]||(st.rows[st.lens]=[])}
+function renderTable(){
+ const R=rows();$('tb').innerHTML=R.length?R.map((r,i)=>{const d=r.d/100,f=r.f/100,Fm=d*f/(d+f);return `<tr><td>${i+1}</td><td class="mono">${fm(d,3)}</td><td class="mono">${fm(f,3)}</td><td class="mono">${fm(Fm,4)}</td><td class="mono">${fm(1/Fm,2)}</td><td><button data-del="${i}" aria-label="${i+1}-жолды өшіру">✕</button></td></tr>`}).join(''):`<tr><td colspan="6" style="text-align:left;color:var(--mute)">Әзірге өлшеу жоқ. Анық кескін алып, «Өлшеуді кестеге жазу» батырмасын басыңыз.</td></tr>`;
+ if(R.length){const Fs=R.map(r=>{const d=r.d/100,f=r.f/100;return d*f/(d+f)}),Fa=Fs.reduce((a,b)=>a+b)/Fs.length;$('tf').innerHTML=`<tr><td colspan="3">Орташа мән</td><td class="mono">${fm(Fa,4)}</td><td class="mono">${fm(1/Fa,2)}</td><td></td></tr>`}else $('tf').innerHTML='';
+ $('sample').textContent=st.lens===0&&R.some(r=>r.s)?'Алғашқы үш жол — Excel файлдағы өлшеулер (d = 40, 20, 15 см; f = 13,3, 20, 30 см).':'';
+ $('chk').innerHTML='';drawChart();save();
+}
+$('tb').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;rows().splice(+b.dataset.del,1);renderTable()});
+$('clr').onclick=()=>{st.rows[st.lens]=[];renderTable()};
+$('check').onclick=()=>{const R=rows();if(!R.length){$('chk').textContent='Алдымен өлшеу жасаңыз.';return}
+ const Fa=R.map(r=>r.d*r.f/(r.d+r.f)).reduce((a,b)=>a+b)/R.length,Ft=F(),e=Math.abs(Fa-Ft)/Ft*100;
+ $('chk').innerHTML=`Линзаның нақты фокустық қашықтығы: <b>${fm(Ft/100,3)} м</b> (D = ${fm(100/Ft,2)} дптр). Сіздің нәтиже: ${fm(Fa/100,4)} м. Салыстырмалы қателік: <b>${fm(e,1)} %</b> — ${e<2?'өте жақсы!':e<5?'жақсы нәтиже.':'өлшеуді дәлірек қайталаңыз.'}`};
+$('rec').onclick=()=>{const o=optics();if(!o.real){$('msg').textContent='Шын кескін жоқ — d фокустық қашықтықтан үлкен болуы керек.';return}
+ if(o.sharp<.6){$('msg').textContent='Кескін әлі бұлыңғыр. Экранды жылжытып, анықтықты арттырыңыз.';return}
+ rows().push({d:r1(o.d),f:r1(o.s)});$('msg').textContent=`Жазылды: d = ${fm(o.d,1)} см, f = ${fm(o.s,1)} см. Нәрсені басқа орынға қойып, қайталаңыз.`;renderTable()};
+
+const ch=$('chart');
+function drawChart(){
+ const W=ch.clientWidth,H=ch.clientHeight;if(!W)return;const R=rows(),pl=46,pr=14,pt=14,pb=40,mute=css('--mute'),acc=css('--acc'),line=css('--line');
+ const pts=R.map(r=>[100/r.d,100/r.f]);let mx=12;pts.forEach(p=>mx=Math.max(mx,p[0],p[1]));mx=Math.ceil(mx/2)*2;
+ const sx=v=>pl+v/mx*(W-pl-pr),sy=v=>H-pb-v/mx*(H-pt-pb);let g='';const step=mx>16?4:2;
+ for(let v=0;v<=mx;v+=step){g+=`<line x1="${sx(v)}" x2="${sx(v)}" y1="${pt}" y2="${H-pb}" stroke="${line}"/><line x1="${pl}" x2="${W-pr}" y1="${sy(v)}" y2="${sy(v)}" stroke="${line}"/>`;if(W>300||!(v%(step*2)))g+=`<text x="${sx(v)}" y="${H-pb+16}" text-anchor="middle">${v}</text><text x="${pl-6}" y="${sy(v)+4}" text-anchor="end">${v}</text>`}
+ if(pts.length){const Da=pts.map(p=>p[0]+p[1]).reduce((a,b)=>a+b)/pts.length;g+=`<line x1="${sx(0)}" y1="${sy(Math.min(Da,mx))}" x2="${sx(Math.min(Da,mx))}" y2="${sy(Math.max(0,Da-mx))}" stroke="${acc}" stroke-width="2" stroke-dasharray="6 4"/>`;
+  g+=pts.map(p=>`<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="5" fill="${acc}"/>`).join('');if(Da<=mx)g+=`<text x="${sx(Da)}" y="${sy(0)-8}" text-anchor="middle" fill="${acc}">D ≈ ${fm(Da,1)}</text>`}
+ g+=`<text x="${W-pr}" y="${H-4}" text-anchor="end">1/d, м⁻¹</text><text x="4" y="${pt-2}" >1/f</text>`;
+ ch.innerHTML=`<g font-family="JetBrains Mono,monospace" font-size="11" fill="${mute}">${g}</g>`;
+}
+
+lenses.forEach((l,i)=>{const o=document.createElement('option');o.value=i;o.textContent=l.n;$('lens').appendChild(o)});
+$('lens').value=st.lens;$('lens').onchange=e=>{st.lens=+e.target.value;$('msg').textContent='';renderTable();update()};
+$('rays').onchange=e=>{st.rays=e.target.checked;update()};
+const clampPos=()=>{st.obj=r1(Math.min(L-1,Math.max(0,st.obj)));st.scr=r1(Math.min(LEN,Math.max(L+1,st.scr)))};
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{st[b.dataset.m]+= +b.dataset.v;clampPos();update();save()});
+let drag=null;
+const cmAt=e=>{const r=bc.getBoundingClientRect();return (e.clientX-r.left-geo.p)/geo.k};
+bc.addEventListener('pointerdown',e=>{const c=cmAt(e),tol=26/geo.k,dO=Math.abs(c-st.obj),dS=Math.abs(c-st.scr);if(Math.min(dO,dS)>tol)return;drag=dO<dS?'obj':'scr';bc.setPointerCapture(e.pointerId);bc.style.cursor='grabbing'});
+bc.addEventListener('pointermove',e=>{if(!drag)return;st[drag]=cmAt(e);clampPos();update()});
+const end=()=>{if(drag){drag=null;bc.style.cursor='grab';save()}};bc.addEventListener('pointerup',end);bc.addEventListener('pointercancel',end);
+bc.addEventListener('keydown',e=>{const s=e.shiftKey?1:.1;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){st.scr+=e.key==='ArrowRight'?s:-s}else if(e.key==='ArrowUp'||e.key==='ArrowDown'){st.obj+=e.key==='ArrowUp'?s:-s}else return;e.preventDefault();clampPos();update();save()});
+const ro=new ResizeObserver(()=>{update();drawChart()});ro.observe(bc);ro.observe(vc);ro.observe(ch);
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',update);
+new MutationObserver(()=>{update();drawChart()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+renderTable();update();
+}
+</script>
+</body>
+</html>
